@@ -4,7 +4,6 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import config from "../config.ts";
 import { checkToolAccess, createAccessPolicy } from "../path-policy.ts";
 
 const base = fs.mkdtempSync(path.join(os.tmpdir(), "file-access-guard-"));
@@ -31,12 +30,6 @@ function makePolicy() {
   });
 }
 
-test("default config contains workspace and requested directories", () => {
-  assert.deepEqual(config.allowedDirectories, [
-    "${workspace}",
-  ]);
-});
-
 test("allows configured directories and their descendants", () => {
   const policy = makePolicy();
   assert.equal(policy.checkPath(path.join(workspace, "src", "index.ts")), null);
@@ -59,6 +52,20 @@ test("allows extra directories when configuration changes", () => {
     allowedDirectories: ["${workspace}", outside],
   });
   assert.equal(policy.checkPath(path.join(outside, "secret.txt")), null);
+});
+
+test("expands environment variables in configured directories", () => {
+  process.env.GUARD_TEST_DIR = allowedTmp;
+  try {
+    const policy = createAccessPolicy({
+      cwd: workspace,
+      allowedDirectories: ["${workspace}", "$GUARD_TEST_DIR"],
+    });
+    assert.equal(policy.checkPath(path.join(allowedTmp, "allowed.txt")), null);
+    assert.match(policy.checkPath(path.join(outside, "secret.txt")) ?? "", /outside the allowed directories/);
+  } finally {
+    delete process.env.GUARD_TEST_DIR;
+  }
 });
 
 test("rejects invalid paths", () => {

@@ -5,26 +5,27 @@
 ## 功能
 
 - 拦截 `read`、`write`、`edit`、`apply_patch`、`bash`、`pr.create` 工具调用。
-- 默认允许访问当前工作目录。
+- 默认只允许访问当前工作目录。
 - 校验路径前缀边界、`..` 路径穿越、符号链接逃逸，以及 Windows 路径大小写差异。
 - shell 命令中校验绝对路径、相对路径、重定向目标、`cd` 目标，将 `$VAR`、`%VAR%` 环境变量按系统环境展开为真实路径后再校验（无法解析的变量直接拒绝），并拒绝命令替换。
 - 校验失败时返回明确的拒绝原因，并采用 fail-closed 策略。
 
 ## 配置
 
-编辑 [config.ts](config.ts) 中的 `allowedDirectories` 即可调整可访问目录：
+可访问目录从插件数据目录（hook 上下文的 `ctx.pluginDataDir`）下的 `config.json` 读取，格式参考 [config.example.json](config.example.json)：
 
-```ts
-const config: FileAccessGuardConfig = {
-  allowedDirectories: [
+```json
+{
+  "allowedDirectories": [
     "${workspace}",
-  ],
-};
+    "$TMP"
+  ]
+}
 ```
 
-`${workspace}` 在运行时展开为当前工作目录。也可以添加其他绝对目录，或移除不需要的目录。
+`${workspace}` 在运行时展开为当前工作目录；`$VAR`、`%VAR%` 形式按系统环境展开，无法解析的条目会被忽略。也可以添加其他绝对目录，或移除不需要的目录。
 
-修改配置后需要重新保存插件版本；如果已在设备上批准旧版本，需要在设备设置中重新批准新版本。
+首次运行且 `config.json` 不存在时，插件会按默认值创建该文件并继续使用默认值。修改 `config.json` 后立即生效，不需要重新保存插件或在设备上重新批准 hook；文件无法解析或结构不正确时，插件会拒绝本次工具调用并返回具体的错误信息。
 
 ## 安装
 

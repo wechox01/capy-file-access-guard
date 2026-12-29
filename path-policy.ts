@@ -259,9 +259,11 @@ export function createAccessPolicy(options: PolicyOptions): AccessPolicy {
     rootsInitialized = true;
 
     for (const configured of configuredDirectories) {
-      const expanded = configured.replaceAll(WORKSPACE_TOKEN, cwd);
-      if (hasUnsupportedHomeSyntax(expanded)) continue;
-      const absolute = api.resolve(cwd, expandHome(expanded, api));
+      const withWorkspace = configured.replaceAll(WORKSPACE_TOKEN, cwd);
+      if (hasUnsupportedHomeSyntax(withWorkspace)) continue;
+      const expanded = expandEnvVars(withWorkspace);
+      if ("error" in expanded) continue;
+      const absolute = api.resolve(cwd, expandHome(expanded.value, api));
       displayRoots.push(absolute);
       allowedKeys.add(normalizeKey(absolute, platform));
 

@@ -1,0 +1,6 @@
+{
+  "allowedDirectories": [
+    "${workspace}",
+    "$TMP"
+  ]
+}
