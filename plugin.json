@@ -1,0 +1,13 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "file-access-guard",
+  "version": "1.0.0",
+  "description": "Restrict agent file access to configured directories with native hooks.",
+  "license": "LGPL-3.0-or-later",
+  "extensions": {
+    "ai.capy": {
+      "displayName": "File Access Guard",
+      "hooks": "./hooks.ts"
+    }
+  }
+}
