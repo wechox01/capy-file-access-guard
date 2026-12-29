@@ -213,7 +213,6 @@ export function createAccessPolicy(options: PolicyOptions): AccessPolicy {
     .map((entry) => entry.trim())
     .filter((entry) => entry.length > 0);
 
-  const displayRoots: string[] = [];
   const allowedKeys = new Set<string>();
   const realPathCache = new Map<string, string | null>();
   let rootsInitialized = false;
@@ -264,7 +263,6 @@ export function createAccessPolicy(options: PolicyOptions): AccessPolicy {
       const expanded = expandEnvVars(withWorkspace);
       if ("error" in expanded) continue;
       const absolute = api.resolve(cwd, expandHome(expanded.value, api));
-      displayRoots.push(absolute);
       allowedKeys.add(normalizeKey(absolute, platform));
 
       const real = resolveRealPath(absolute);
@@ -281,9 +279,7 @@ export function createAccessPolicy(options: PolicyOptions): AccessPolicy {
   }
 
   function deniedMessage(displayInput: string): string {
-    ensureRoots();
-    const rootList = displayRoots.length > 0 ? displayRoots.join(", ") : "(none)";
-    return `file-access-guard: ${displayInput} is outside the allowed directories (${rootList}).`;
+    return `file-access-guard: ${displayInput} is outside the allowed directories.`;
   }
 
   function checkAbsolute(absNative: string, displayInput: string): string | null {
