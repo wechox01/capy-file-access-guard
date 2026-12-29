@@ -120,6 +120,16 @@ test("blocks shell access outside allowed directories", () => {
   }
 });
 
+test("blocks destructive rm -rf commands targeting root", () => {
+  const policy = makePolicy();
+  for (const command of [
+    "rm -rf / ./tmp/",
+    "rm -rf /*",
+  ]) {
+    assert.match(policy.checkBash(command) ?? "", /outside the allowed directories/, command);
+  }
+});
+
 test("tracks directory changes inside an allowed directory", () => {
   const policy = makePolicy();
   assert.equal(policy.checkBash(`cd "${allowedTmp}" && cat allowed.txt`), null);
