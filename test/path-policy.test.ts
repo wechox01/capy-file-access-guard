@@ -124,6 +124,7 @@ test("blocks shell expansion and nested commands that escape", () => {
   const policy = makePolicy();
   for (const command of [
     "cat $HOME/.ssh/id_rsa",
+    "cat ${HOME}/.ssh/id_rsa",
     "cat %USERPROFILE%/.ssh/id_rsa",
     "cat $(printf secret)",
     "cat `printf secret`",
@@ -132,6 +133,43 @@ test("blocks shell expansion and nested commands that escape", () => {
   ]) {
     assert.notEqual(policy.checkBash(command), null, command);
   }
+});
+
+test("resolves environment variable paths against the allowed directories", () => {
+  const policy = makePolicy();
+  for (const command of [
+    "cat $HOME/.ssh/id_rsa",
+    "cat ${HOME}/.ssh/id_rsa",
+    "cat %USERPROFILE%/.ssh/id_rsa",
+    "cd $HOME",
+  ]) {
+    assert.match(policy.checkBash(command) ?? "", /outside the allowed directories/, command);
+  }
+
+  const permissive = createAccessPolicy({
+    cwd: workspace,
+    allowedDirectories: ["${workspace}", allowedTmp, goMod, os.homedir()],
+  });
+  for (const command of [
+    "cat $HOME/.ssh/id_rsa",
+    "cat ${HOME}/.ssh/id_rsa",
+    "cat %USERPROFILE%/.ssh/id_rsa",
+    "cd $HOME && cat .ssh/id_rsa",
+  ]) {
+    assert.equal(permissive.checkBash(command), null, command);
+  }
+
+  process.env.GUARD_TEST_DIR = allowedTmp;
+  try {
+    assert.equal(policy.checkBash("cat $GUARD_TEST_DIR/allowed.txt"), null);
+    assert.equal(policy.checkBash("cat ${GUARD_TEST_DIR}/allowed.txt"), null);
+    assert.equal(policy.checkBash("cat %GUARD_TEST_DIR%/allowed.txt"), null);
+    process.env.GUARD_TEST_DIR = outside;
+    assert.match(policy.checkBash("cat $GUARD_TEST_DIR/secret.txt") ?? "", /outside the allowed directories/);
+  } finally {
+    delete process.env.GUARD_TEST_DIR;
+  }
+  assert.match(policy.checkBash("cat $GUARD_UNSET_VAR/secret.txt") ?? "", /unable to resolve environment variable/);
 });
 
 test("supports Git Bash drive paths on Windows", { skip: process.platform !== "win32" }, () => {

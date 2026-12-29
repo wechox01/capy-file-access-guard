@@ -35,8 +35,7 @@ const HARMLESS_DEVICE_PATHS = new Set([
   "nul",
 ]);
 const HARMLESS_URL = /\b(?:https?|ftp|ssh|git):\/\/[^\s"'`|&;<>]+/g;
-const DANGEROUS_ENV =
-  /\$(?:\{)?(?:HOME|USERPROFILE|HOMEDRIVE|HOMEPATH|APPDATA|LOCALAPPDATA|OLDPWD|TMP|TEMP|TMPDIR|PROGRAMFILES|PROGRAMFILES\(X86\)|SYSTEMROOT|WINDIR|IFS|XDG_[A-Z0-9_]+)\b|%(?:USERPROFILE|HOMEDRIVE|HOMEPATH|APPDATA|LOCALAPPDATA|TMP|TEMP|PROGRAMFILES|SYSTEMROOT|WINDIR)%/i;
+const ENV_REF = /\$(?:\{([A-Za-z_][A-Za-z0-9_]*(?:\(X86\))?)\}|([A-Za-z_][A-Za-z0-9_]*(?:\(X86\))?))|%([A-Za-z_][A-Za-z0-9_]*(?:\(X86\))?)%/gi;
 
 function apiFor(platform: Platform) {
   return platform === "win32" ? path.win32 : path.posix;
@@ -357,11 +356,43 @@ export function createAccessPolicy(options: PolicyOptions): AccessPolicy {
     return checkAbsolute(toBashNativePath(word, currentCwd), word);
   }
 
+  function envValue(name: string): string | null {
+    if (platform === "win32") {
+      const key = Object.keys(process.env).find((candidate) => candidate.toLowerCase() === name.toLowerCase());
+      const value = key ? process.env[key] : undefined;
+      if (value) return value;
+    } else {
+      const value = process.env[name];
+      if (value) return value;
+    }
+    const key = name.toUpperCase();
+    if (key === "HOME" || key === "USERPROFILE") return os.homedir();
+    if (key === "TMP" || key === "TEMP" || key === "TMPDIR") return os.tmpdir();
+    return null;
+  }
+
+  function expandEnvVars(word: string): { value: string } | { error: string } {
+    let error: string | null = null;
+    const value = word.replace(ENV_REF, (match, braced, bare, percent) => {
+      const name = (braced ?? bare ?? percent) as string;
+      const resolved = envValue(name);
+      if (resolved === null) {
+        error ??= `file-access-guard: unable to resolve environment variable ${match} in shell commands.`;
+        return match;
+      }
+      return resolved;
+    });
+    return error === null ? { value } : { error };
+  }
+
   function validateWord(word: string, currentCwd: string): string | null {
     if (word === "") return null;
     if (/file:\/\//i.test(word)) return deniedMessage(word);
 
-    const cleaned = word.replace(HARMLESS_URL, " ");
+    const expanded = expandEnvVars(word);
+    if ("error" in expanded) return expanded.error;
+
+    const cleaned = expanded.value.replace(HARMLESS_URL, " ");
     const looksLikePath =
       /^[A-Za-z]:[\\/]/.test(cleaned) ||
       cleaned.startsWith("/") ||
@@ -417,21 +448,18 @@ export function createAccessPolicy(options: PolicyOptions): AccessPolicy {
     if (target === "-") {
       return { error: "file-access-guard: changing to the previous directory is not allowed." };
     }
-    if (target && /[$%]/.test(target)) {
-      return { error: "file-access-guard: variable expansion in a directory change is not allowed." };
+    let resolvedTarget = os.homedir();
+    if (target !== null) {
+      const expanded = expandEnvVars(target);
+      if ("error" in expanded) return { error: expanded.error };
+      resolvedTarget = toBashNativePath(expanded.value, currentCwd);
     }
-
-    const resolvedTarget = target === null ? os.homedir() : toBashNativePath(target, currentCwd);
     const targetError = checkAbsolute(resolvedTarget, target ?? "~");
     if (targetError) return { error: targetError };
     return { cwd: resolvedTarget };
   }
 
   function checkBashScript(command: string, startCwd: string): string | null {
-    if (DANGEROUS_ENV.test(command)) {
-      return "file-access-guard: environment paths such as $HOME or %USERPROFILE% are not allowed in shell commands.";
-    }
-
     const parsed = parseShell(command);
     if (parsed.error) {
       return `file-access-guard: ${parsed.error}`;
