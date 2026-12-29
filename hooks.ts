@@ -8,7 +8,7 @@ const DEFAULT_ALLOWED_DIRECTORIES = ["${workspace}"];
 type LoadResult = { allowedDirectories: string[] } | { error: string };
 
 function loadConfig(pluginDataDir: string): LoadResult {
-  const file = path.join(pluginDataDir, "config.json");
+  const file = path.join(pluginDataDir, "allowed-directories.json");
   let raw: string;
   try {
     raw = fs.readFileSync(file, "utf8");
@@ -44,7 +44,7 @@ export default definePlugin({
     beforeTool: [
       {
         id: "file-access-guard",
-        description: "Blocks file access outside the directories configured in config.json",
+        description: "Blocks file access outside the directories configured in allowed-directories.json",
         match: ["bash", "edit", "write", "apply_patch", "read", "pr.create"],
         timeoutSeconds: 30,
         onFailure: "block",

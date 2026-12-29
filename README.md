@@ -12,7 +12,7 @@
 
 ## 配置
 
-可访问目录从插件数据目录（hook 上下文的 `ctx.pluginDataDir`）下的 `config.json` 读取，格式参考 [config.example.json](config.example.json)：
+可访问目录从插件数据目录（hook 上下文的 `ctx.pluginDataDir`）下的 `allowed-directories.json` 读取，该目录形如 `~/.capy/plugin-data/<installation-id>/`，格式参考 [allowed-directories.example.json](allowed-directories.example.json)：
 
 ```json
 {
@@ -25,7 +25,9 @@
 
 `${workspace}` 在运行时展开为当前工作目录；`$VAR`、`%VAR%` 形式按系统环境展开，无法解析的条目会被忽略。也可以添加其他绝对目录，或移除不需要的目录。
 
-首次运行且 `config.json` 不存在时，插件会按默认值创建该文件并继续使用默认值。修改 `config.json` 后立即生效，不需要重新保存插件或在设备上重新批准 hook；文件无法解析或结构不正确时，插件会拒绝本次工具调用并返回具体的错误信息。
+配置文件位于设备上的 `~/.capy/plugin-data/<installation-id>/allowed-directories.json`。`<installation-id>` 是安装插件时生成的随机标识符，每个安装各不相同；若该目录下存在多个 ID，可查看其中已生成的 `allowed-directories.json` 内容来确认对应安装。
+
+首次运行且 `allowed-directories.json` 不存在时，插件会按默认值创建该文件并继续使用默认值。修改 `allowed-directories.json` 后立即生效，不需要重新保存插件或在设备上重新批准 hook；文件无法解析或结构不正确时，插件会拒绝本次工具调用并返回具体的错误信息。
 
 ## 安装
 
